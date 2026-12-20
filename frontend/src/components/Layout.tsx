@@ -31,12 +31,12 @@ export function Layout({ children, volunteer, apiMode, onOpenJoin }: LayoutProps
     <div className="flex min-h-screen flex-col bg-[#eef2f6]">
       <header className="sticky top-0 z-40 bg-navy-900 text-white shadow-lg">
         <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 text-navy-950 shadow-sm">
+          <div className="flex shrink-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 text-navy-950 shadow-sm">
               <Flame className="h-5 w-5" />
             </div>
             <div className="leading-tight">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 whitespace-nowrap">
                 <span className="text-lg font-extrabold tracking-tight text-white">
                   Blanket Run
                 </span>
@@ -50,7 +50,7 @@ export function Layout({ children, volunteer, apiMode, onOpenJoin }: LayoutProps
                   {apiMode === 'live' ? 'Live' : 'Mock'}
                 </span>
               </div>
-              <p className="hidden text-xs text-slate-300 sm:block">
+              <p className="hidden whitespace-nowrap text-xs text-slate-300 sm:block">
                 Winter shelter dispatch · Delhi
               </p>
             </div>
@@ -63,14 +63,14 @@ export function Layout({ children, volunteer, apiMode, onOpenJoin }: LayoutProps
                 to={to}
                 end={end}
                 className={({ isActive }) =>
-                  `flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
+                  `flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
                     isActive
                       ? 'bg-amber-500 text-navy-950 shadow-sm'
                       : 'text-slate-200 hover:bg-white/10 hover:text-white'
                   }`
                 }
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-4 w-4 shrink-0" />
                 {label}
               </NavLink>
             ))}
@@ -79,7 +79,7 @@ export function Layout({ children, volunteer, apiMode, onOpenJoin }: LayoutProps
           <button
             type="button"
             onClick={onOpenJoin}
-            className="flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/20"
+            className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/20"
             title="Switch volunteer"
           >
             <UserCircle2 className="h-4 w-4 text-amber-300" />

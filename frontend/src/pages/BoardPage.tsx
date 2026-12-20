@@ -249,7 +249,7 @@ export function BoardPage({ volunteer, onRequireJoin }: BoardPageProps) {
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/80">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
             Available bundles
