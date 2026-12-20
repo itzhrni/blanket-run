@@ -1,0 +1,19 @@
+version = 0.1
+
+[default.global.parameters]
+stack_name = "blanket-run"
+region = "ap-south-1"
+
+[default.build.parameters]
+template = "infra/template.yaml"
+
+[default.deploy.parameters]
+template = "infra/template.yaml"
+stack_name = "blanket-run"
+region = "ap-south-1"
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = false
+resolve_s3 = true
+s3_prefix = "blanket-run"
+fail_on_empty_changeset = false
+parameter_overrides = "JoinCode=\"WINTER26\" BedrockRegion=\"us-east-1\" BedrockModelId=\"\""
