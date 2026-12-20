@@ -2,7 +2,9 @@
 dist/
 .aws-sam/
 __pycache__/
+.pytest_cache/
 .venv/
+backend/package/
 *.pyc
 .env
 .env.*
