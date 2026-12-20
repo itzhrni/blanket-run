@@ -1,0 +1,34 @@
+{
+  "_note": "Fictional demo data. Names are invented; coordinates are approximate Delhi localities. deadlineInMinutes is resolved relative to seed time.",
+  "points": [
+    { "id": "pt_saket", "name": "Saket RWA Collection Desk", "area": "Saket", "lat": 28.5245, "lng": 77.2066 },
+    { "id": "pt_karolbagh", "name": "Karol Bagh Community Hall", "area": "Karol Bagh", "lat": 28.6519, "lng": 77.1909 },
+    { "id": "pt_lajpat", "name": "Lajpat Nagar Market Drop Box", "area": "Lajpat Nagar", "lat": 28.5677, "lng": 77.2433 },
+    { "id": "pt_laxmi", "name": "Laxmi Nagar Youth Club", "area": "Laxmi Nagar", "lat": 28.6304, "lng": 77.2773 }
+  ],
+  "shelters": [
+    { "id": "sh_kashmere", "name": "Kashmere Gate Night Shelter", "area": "Kashmere Gate", "lat": 28.667, "lng": 77.228 },
+    { "id": "sh_cp", "name": "Connaught Place Rain Basera", "area": "Connaught Place", "lat": 28.6315, "lng": 77.2167 },
+    { "id": "sh_rohini", "name": "Rohini Sector 7 Shelter", "area": "Rohini", "lat": 28.7495, "lng": 77.0565 },
+    { "id": "sh_dwarka", "name": "Dwarka Sector 10 Shelter", "area": "Dwarka", "lat": 28.5921, "lng": 77.046 }
+  ],
+  "bundles": [
+    { "id": "bd_seed1", "pointId": "pt_saket", "items": { "blanket": 20, "jacket": 4 }, "source": "seed" },
+    { "id": "bd_seed2", "pointId": "pt_karolbagh", "items": { "blanket": 12, "sweater": 8 }, "source": "seed" },
+    { "id": "bd_seed3", "pointId": "pt_lajpat", "items": { "blanket": 15 }, "source": "seed" },
+    { "id": "bd_seed4", "pointId": "pt_laxmi", "items": { "jacket": 10, "sweater": 6 }, "source": "seed" },
+    { "id": "bd_seed5", "pointId": "pt_saket", "items": { "blanket": 10 }, "source": "seed" }
+  ],
+  "needs": [
+    { "id": "nd_seed1", "shelterId": "sh_kashmere", "items": { "blanket": 30 }, "deadlineInMinutes": 150, "rawMessage": "Kashmere Gate shelter: need 30 blankets before 11pm tonight, temp dropping." },
+    { "id": "nd_seed2", "shelterId": "sh_cp", "items": { "blanket": 15, "jacket": 5 }, "deadlineInMinutes": 210, "rawMessage": null },
+    { "id": "nd_seed3", "shelterId": "sh_rohini", "items": { "sweater": 10 }, "deadlineInMinutes": 360, "rawMessage": null }
+  ],
+  "sampleMessages": [
+    "Kashmere Gate shelter: need 30 blankets before 11pm tonight, temp dropping.",
+    "Rain Basera CP ko aaj raat tak 20 kambal aur 5 jacket chahiye, bahut thand hai.",
+    "Dwarka sec 10 shelter - 12 sweaters for kids by tomorrow 9am please",
+    "Urgent! 40 blankets needed at Rohini shelter within 2 hours."
+  ],
+  "demoRaceBundleId": "bd_seed1"
+}

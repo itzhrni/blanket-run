@@ -1,0 +1,541 @@
+openapi: 3.0.3
+info:
+  title: Blanket Run API
+  version: 1.0.0
+  description: |
+    FROZEN CONTRACT. Backend implements it, frontend consumes it (and mocks it).
+    Neither agent edits this file. Gaps go in CONTRACT_CHANGES.md at the repo root;
+    the human decides and updates this file.
+
+    Conventions
+    - All bodies are JSON. All timestamps are ISO-8601 UTC strings.
+    - Errors always use the Error schema.
+    - No websockets. The frontend polls GET /board and GET /events?since=.
+    - `aiMode` is "bedrock" when a model produced the result and "fallback" when
+      deterministic code did. Every AI-backed endpoint must work in fallback mode.
+servers:
+  - url: http://localhost:3001
+    description: local dev / mock
+  - url: https://REPLACE_ME.execute-api.ap-south-1.amazonaws.com
+    description: deployed
+
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Liveness plus whether Bedrock is reachable
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, aiAvailable]
+                properties:
+                  ok: { type: boolean }
+                  aiAvailable: { type: boolean }
+                  version: { type: string }
+
+  /volunteers/join:
+    post:
+      operationId: joinVolunteer
+      summary: Join with a shared join code (no real auth in this build)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, joinCode]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 60 }
+                joinCode: { type: string }
+      responses:
+        '200':
+          description: Volunteer created or reused by name
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Volunteer' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /board:
+    get:
+      operationId: getBoard
+      summary: Full snapshot for the live board (poll every ~3s)
+      responses:
+        '200':
+          description: Snapshot
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Board' }
+
+  /events:
+    get:
+      operationId: listEvents
+      summary: Activity feed, newest last
+      parameters:
+        - name: since
+          in: query
+          required: false
+          description: Return events with ts strictly greater than this ISO timestamp
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          description: Events
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events]
+                properties:
+                  events:
+                    type: array
+                    items: { $ref: '#/components/schemas/Event' }
+
+  /bundles/analyze-photo:
+    post:
+      operationId: analyzePhoto
+      summary: Count items in a donation photo. Does NOT persist anything.
+      description: |
+        Client resizes to max 1280px on the long edge, JPEG quality 0.8, before sending.
+        On any model failure return 200 with aiMode "fallback", empty items and a note,
+        never a 5xx, so the user can type counts manually.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [imageBase64, mediaType]
+              properties:
+                imageBase64: { type: string, description: Raw base64, no data: prefix }
+                mediaType: { type: string, enum: [image/jpeg, image/png, image/webp] }
+      responses:
+        '200':
+          description: Analysis
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PhotoAnalysis' }
+        '400': { $ref: '#/components/responses/Error' }
+
+  /bundles:
+    post:
+      operationId: createBundle
+      summary: Persist a confirmed bundle of stock at a collection point
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pointId, items, source]
+              properties:
+                pointId: { type: string }
+                items: { $ref: '#/components/schemas/ItemCounts' }
+                source: { type: string, enum: [photo, manual] }
+                createdBy: { type: string, description: volunteerId }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Bundle' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /bundles/{bundleId}/claim:
+    post:
+      operationId: claimBundle
+      summary: Atomically claim an AVAILABLE bundle. Exactly one concurrent caller wins.
+      parameters:
+        - { name: bundleId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [volunteerId]
+              properties:
+                volunteerId: { type: string }
+      responses:
+        '200':
+          description: Claimed by the caller
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Bundle' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: Someone else got it first. Includes up to 3 alternative AVAILABLE bundles, nearest first.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClaimConflict' }
+
+  /needs/parse:
+    post:
+      operationId: parseNeed
+      summary: Turn a free-text (English / Hindi / Hinglish) message into draft needs. Does NOT persist.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message: { type: string, maxLength: 2000 }
+                shelterId: { type: string, description: Optional, if the sender is known }
+      responses:
+        '200':
+          description: Drafts for the user to confirm
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NeedParseResult' }
+
+  /needs:
+    post:
+      operationId: createNeed
+      summary: Persist a confirmed need
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shelterId, items, deadline]
+              properties:
+                shelterId: { type: string }
+                items: { $ref: '#/components/schemas/ItemCounts' }
+                deadline: { type: string, description: ISO timestamp }
+                rawMessage: { type: string, nullable: true }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Need' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /needs/{needId}:
+    patch:
+      operationId: updateNeed
+      summary: Change a need. Triggers re-planning of active runs that deliver to this shelter.
+      parameters:
+        - { name: needId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                items: { $ref: '#/components/schemas/ItemCounts' }
+                deadline: { type: string }
+                status: { type: string, enum: [OPEN, CANCELLED] }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Need' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /runs/plan:
+    post:
+      operationId: planRun
+      summary: Plan a pickup-and-dropoff run for bundles the volunteer has already claimed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [volunteerId, lat, lng, vanCapacity, bundleIds]
+              properties:
+                volunteerId: { type: string }
+                lat: { type: number }
+                lng: { type: number }
+                vanCapacity: { type: integer, minimum: 1, description: Max total item count the van can carry }
+                bundleIds: { type: array, minItems: 1, items: { type: string } }
+      responses:
+        '201':
+          description: Plan created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Run' }
+        '409':
+          description: A bundle is not claimed by this volunteer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: CAPACITY_EXCEEDED or NO_OPEN_NEEDS
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /runs/{runId}:
+    get:
+      operationId: getRun
+      summary: Current state of a run (poll for changes via `version`)
+      parameters:
+        - { name: runId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Run
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Run' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /runs/{runId}/replan:
+    post:
+      operationId: replanRun
+      summary: Re-plan the not-yet-done part of a run. May claim extra nearby bundles.
+      parameters:
+        - { name: runId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string }
+      responses:
+        '200':
+          description: New plan, version incremented, lastChange explains why
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Run' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /runs/{runId}/stops/{idx}/complete:
+    post:
+      operationId: completeStop
+      summary: Mark a stop done (pickup or dropoff)
+      parameters:
+        - { name: runId, in: path, required: true, schema: { type: string } }
+        - { name: idx, in: path, required: true, schema: { type: integer, minimum: 0 } }
+      responses:
+        '200':
+          description: Updated run
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Run' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+components:
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: UPPER_SNAKE, e.g. BAD_REQUEST, NOT_FOUND, ALREADY_CLAIMED, CAPACITY_EXCEEDED, NO_OPEN_NEEDS, FORBIDDEN
+            message: { type: string }
+
+    ItemCounts:
+      type: object
+      description: Counts per item type. Omitted keys mean 0.
+      additionalProperties: false
+      properties:
+        blanket: { type: integer, minimum: 0 }
+        jacket: { type: integer, minimum: 0 }
+        sweater: { type: integer, minimum: 0 }
+        other: { type: integer, minimum: 0 }
+
+    Volunteer:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+
+    Point:
+      type: object
+      required: [id, name, area, lat, lng]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        area: { type: string }
+        lat: { type: number }
+        lng: { type: number }
+
+    Shelter:
+      type: object
+      required: [id, name, area, lat, lng]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        area: { type: string }
+        lat: { type: number }
+        lng: { type: number }
+
+    Bundle:
+      type: object
+      required: [id, pointId, items, status, source, createdAt, version]
+      properties:
+        id: { type: string }
+        pointId: { type: string }
+        items: { $ref: '#/components/schemas/ItemCounts' }
+        status: { type: string, enum: [AVAILABLE, CLAIMED, PICKED_UP, DELIVERED] }
+        claimedBy: { type: string, nullable: true, description: volunteerId }
+        claimedByName: { type: string, nullable: true }
+        source: { type: string, enum: [photo, manual, seed] }
+        createdAt: { type: string }
+        version: { type: integer }
+
+    Need:
+      type: object
+      required: [id, shelterId, items, itemsDelivered, deadline, status, createdAt, updatedAt, version]
+      properties:
+        id: { type: string }
+        shelterId: { type: string }
+        items: { $ref: '#/components/schemas/ItemCounts' }
+        itemsDelivered: { $ref: '#/components/schemas/ItemCounts' }
+        deadline: { type: string }
+        status: { type: string, enum: [OPEN, PARTIAL, FULFILLED, CANCELLED] }
+        rawMessage: { type: string, nullable: true }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+        version: { type: integer }
+
+    Stop:
+      type: object
+      required: [idx, type, placeId, name, lat, lng, items, etaMin, done, lateRisk]
+      properties:
+        idx: { type: integer }
+        type: { type: string, enum: [pickup, dropoff] }
+        placeId: { type: string, description: pointId for pickup, shelterId for dropoff }
+        bundleId: { type: string, nullable: true, description: set on pickup stops }
+        needId: { type: string, nullable: true, description: set on dropoff stops }
+        name: { type: string }
+        lat: { type: number }
+        lng: { type: number }
+        items: { $ref: '#/components/schemas/ItemCounts' }
+        etaMin: { type: integer, description: Minutes from plan time }
+        done: { type: boolean }
+        lateRisk: { type: boolean, description: true if ETA is after the need deadline }
+
+    Run:
+      type: object
+      required: [id, volunteerId, status, vanCapacity, start, stops, unallocated, explanation, aiMode, version, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        volunteerId: { type: string }
+        volunteerName: { type: string }
+        status: { type: string, enum: [PLANNED, IN_PROGRESS, DONE] }
+        vanCapacity: { type: integer }
+        start:
+          type: object
+          required: [lat, lng]
+          properties:
+            lat: { type: number }
+            lng: { type: number }
+        stops:
+          type: array
+          items: { $ref: '#/components/schemas/Stop' }
+        unallocated: { $ref: '#/components/schemas/ItemCounts' }
+        explanation: { type: string, description: Plain-language "why this route", 2-4 sentences }
+        lastChange: { type: string, nullable: true, description: Set on replan, e.g. "Kashmere Gate raised its need to 35 blankets, so I added a pickup at Saket." }
+        aiMode: { type: string, enum: [bedrock, fallback] }
+        version: { type: integer }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+
+    Event:
+      type: object
+      required: [id, ts, type, message]
+      properties:
+        id: { type: string }
+        ts: { type: string }
+        type:
+          type: string
+          enum: [BUNDLE_CREATED, BUNDLE_CLAIMED, CLAIM_REJECTED, NEED_CREATED, NEED_UPDATED, RUN_PLANNED, RUN_REPLANNED, STOP_COMPLETED]
+        message: { type: string, description: Human readable one-liner for the ticker }
+        refs:
+          type: object
+          additionalProperties: { type: string }
+
+    Board:
+      type: object
+      required: [points, shelters, bundles, needs, serverTime]
+      properties:
+        points:
+          type: array
+          items: { $ref: '#/components/schemas/Point' }
+        shelters:
+          type: array
+          items: { $ref: '#/components/schemas/Shelter' }
+        bundles:
+          type: array
+          items: { $ref: '#/components/schemas/Bundle' }
+        needs:
+          type: array
+          items: { $ref: '#/components/schemas/Need' }
+        serverTime: { type: string }
+
+    PhotoAnalysis:
+      type: object
+      required: [items, confidence, notes, aiMode]
+      properties:
+        items: { $ref: '#/components/schemas/ItemCounts' }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+        notes: { type: string }
+        aiMode: { type: string, enum: [bedrock, fallback] }
+
+    NeedDraft:
+      type: object
+      required: [items, confidence]
+      properties:
+        shelterId: { type: string, nullable: true }
+        shelterNameGuess: { type: string, nullable: true }
+        items: { $ref: '#/components/schemas/ItemCounts' }
+        deadline: { type: string, nullable: true, description: ISO timestamp if one could be inferred }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+        notes: { type: string, nullable: true }
+
+    NeedParseResult:
+      type: object
+      required: [drafts, aiMode]
+      properties:
+        drafts:
+          type: array
+          items: { $ref: '#/components/schemas/NeedDraft' }
+        aiMode: { type: string, enum: [bedrock, fallback] }
+
+    ClaimConflict:
+      type: object
+      required: [error, suggestions]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, enum: [ALREADY_CLAIMED] }
+            message: { type: string }
+        claimedByName: { type: string, nullable: true }
+        suggestions:
+          type: array
+          maxItems: 3
+          items: { $ref: '#/components/schemas/Bundle' }

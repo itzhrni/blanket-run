@@ -1,0 +1,11 @@
+﻿node_modules/
+dist/
+.aws-sam/
+__pycache__/
+.venv/
+*.pyc
+.env
+.env.*
+.DS_Store
+.idea/
+.vscode/
