@@ -5,9 +5,12 @@ __pycache__/
 .pytest_cache/
 .venv/
 backend/package/
+backend/lambda.zip
+*.zip
 *.pyc
 .env
 .env.*
+*.log
 .DS_Store
 .idea/
 .vscode/
