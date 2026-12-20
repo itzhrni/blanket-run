@@ -6,7 +6,7 @@ Live app: https://main.d36m2hn75uiiqe.amplifyapp.com/
 
 Live API: https://f4fujvec47.execute-api.ap-south-1.amazonaws.com
 
-Demo video: [YOUTUBE LINK]
+Demo video: https://youtu.be/F_jz-s_J4BI?si=4OleEJruEZnePqXe
 
 This deployment does **not** use Amazon Bedrock. `GET /health` returns `aiAvailable: false`. Photo analysis returns fallback with empty counts, and the volunteer enters counts manually. Need parsing uses text rules, and the volunteer confirms the draft.
 
