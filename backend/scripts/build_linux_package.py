@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import shutil
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "package"
+ZIP_PATH = ROOT / "lambda.zip"
 REQUIREMENTS = ROOT / "requirements.txt"
 
 
@@ -78,7 +80,23 @@ def main() -> None:
         for item in banned:
             print(" ", item)
         raise SystemExit(1)
+
+    so_count = 0
+    if ZIP_PATH.exists():
+        ZIP_PATH.unlink()
+    with zipfile.ZipFile(ZIP_PATH, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in PACKAGE.rglob("*"):
+            if not path.is_file():
+                continue
+            if "__pycache__" in path.parts or path.suffix == ".pyc":
+                continue
+            archive.write(path, path.relative_to(PACKAGE).as_posix())
+            if path.suffix == ".so":
+                so_count += 1
+    if so_count == 0:
+        raise SystemExit("Linux package is missing .so files")
     print(f"Linux package ready at {PACKAGE}")
+    print(f"Lambda zip ready at {ZIP_PATH} ({so_count} .so files)")
 
 
 if __name__ == "__main__":

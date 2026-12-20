@@ -1,4 +1,8 @@
-"""Fire 20 concurrent claims at one bundle against a live API URL."""
+"""Fire concurrent claims at one bundle against a live API URL.
+
+This account's Lambda concurrent execution limit is 10, so the default race
+size is 8: one 200 and seven 409s.
+"""
 
 from __future__ import annotations
 
@@ -8,6 +12,8 @@ import sys
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
+
+MAX_CONCURRENT_CLAIMS = 8
 
 
 def post_json(url: str, payload: dict) -> tuple[int, dict]:
@@ -38,8 +44,10 @@ def main() -> None:
     parser.add_argument("--base-url", required=True)
     parser.add_argument("--bundle-id", default="bd_seed1")
     parser.add_argument("--join-code", default="WINTER26")
-    parser.add_argument("--n", type=int, default=20)
+    parser.add_argument("--n", type=int, default=MAX_CONCURRENT_CLAIMS)
     args = parser.parse_args()
+    if args.n < 2 or args.n > MAX_CONCURRENT_CLAIMS:
+        raise SystemExit(f"--n must be between 2 and {MAX_CONCURRENT_CLAIMS}")
     base = args.base_url.rstrip("/")
 
     volunteer_ids = [join(base, f"Racer{i:02d}", args.join_code) for i in range(args.n)]
@@ -56,7 +64,7 @@ def main() -> None:
 
     wins = statuses.count(200)
     losses = statuses.count(409)
-    print(json.dumps({"wins": wins, "conflicts": losses, "statuses": statuses}))
+    print(json.dumps({"wins": wins, "conflicts": losses, "n": args.n, "statuses": statuses}))
     if wins != 1 or losses != args.n - 1:
         sys.exit(1)
 

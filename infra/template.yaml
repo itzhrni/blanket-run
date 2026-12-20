@@ -72,7 +72,7 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: BlanketRunApi
-      CodeUri: ../backend/package/
+      CodeUri: ../backend/lambda.zip
       Handler: app.handler.handler
       Environment:
         Variables:
@@ -92,24 +92,36 @@ Resources:
                 - bedrock:ConverseStream
               Resource: "*"
       Events:
-        Proxy:
+        ProxyGet:
           Type: HttpApi
           Properties:
             ApiId: !Ref HttpApi
             Path: /{proxy+}
-            Method: ANY
-        Root:
+            Method: GET
+        ProxyPost:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /{proxy+}
+            Method: POST
+        ProxyPatch:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /{proxy+}
+            Method: PATCH
+        RootGet:
           Type: HttpApi
           Properties:
             ApiId: !Ref HttpApi
             Path: /
-            Method: ANY
+            Method: GET
 
   StreamFunction:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: BlanketRunStream
-      CodeUri: ../backend/package/
+      CodeUri: ../backend/lambda.zip
       Handler: app.stream_handler.handler
       Environment:
         Variables:
