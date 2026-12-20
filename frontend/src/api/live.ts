@@ -20,11 +20,15 @@ function baseUrl(): string {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (init?.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
   const res = await fetch(`${baseUrl()}${path}`, {
     ...init,
     headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
+      ...headers,
+      ...(init?.headers as Record<string, string> | undefined),
     },
   });
 

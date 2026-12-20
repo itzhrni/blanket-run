@@ -427,9 +427,19 @@ export function StockPage({ volunteer, onRequireJoin }: StockPageProps) {
             )}
 
             {aiResult && aiResult.aiMode === 'fallback' && (
-              <div className="rounded-xl bg-slate-100 p-3 text-xs text-slate-700 ring-1 ring-slate-200">
-                <p className="font-semibold text-navy-900">Manual entry needed</p>
-                <p className="mt-0.5">{aiResult.notes}</p>
+              <div className="rounded-xl bg-sky-50/80 p-3.5 text-xs text-slate-700 ring-1 ring-sky-200">
+                <div className="flex items-start gap-2.5">
+                  <Cpu className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
+                  <div>
+                    <p className="font-bold text-navy-900">
+                      Ready for manual count
+                    </p>
+                    <p className="mt-0.5 leading-relaxed text-slate-600">
+                      {aiResult.notes ||
+                        'Auto-counting is offline right now — adjust the item counts below and save.'}
+                    </p>
+                  </div>
+                </div>
               </div>
             )}
 

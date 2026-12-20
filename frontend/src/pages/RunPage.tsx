@@ -24,6 +24,7 @@ import {
   Truck,
 } from 'lucide-react';
 import {
+  API_MODE,
   completeStop,
   getBoard,
   getLatestMockRunForVolunteer,
@@ -107,7 +108,7 @@ export function RunPage({
 
   // Restore latest mock run for volunteer if activeRunId isn't set yet
   useEffect(() => {
-    if (!activeRunId && volunteer) {
+    if (API_MODE === 'mock' && !activeRunId && volunteer) {
       const latest = getLatestMockRunForVolunteer(volunteer.id);
       if (latest) onActiveRunChange(latest.id);
     }
@@ -698,6 +699,8 @@ export function RunPage({
           <div className="space-y-3">
             {run.stops.map((stop, i) => {
               const isNew = highlightedStopKeys.has(stopKey(stop));
+              const firstUndoneIdx = run.stops.findIndex((s) => !s.done);
+              const isNextStop = !stop.done && i === firstUndoneIdx;
               return (
                 <div
                   key={`${stop.idx}-${stopKey(stop)}`}
@@ -766,14 +769,23 @@ export function RunPage({
                     </div>
 
                     {!stop.done && (
-                      <button
-                        type="button"
-                        disabled={completingIdx === stop.idx}
-                        onClick={() => void handleCompleteStop(stop.idx)}
-                        className="shrink-0 rounded-xl bg-navy-900 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-600 disabled:opacity-60"
-                      >
-                        {completingIdx === stop.idx ? 'Saving...' : 'Mark done'}
-                      </button>
+                      isNextStop ? (
+                        <button
+                          type="button"
+                          disabled={completingIdx === stop.idx}
+                          onClick={() => void handleCompleteStop(stop.idx)}
+                          className="shrink-0 rounded-xl bg-navy-900 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-600 disabled:opacity-60"
+                        >
+                          {completingIdx === stop.idx ? 'Saving...' : 'Mark done'}
+                        </button>
+                      ) : (
+                        <span
+                          className="shrink-0 rounded-xl bg-slate-100 px-3 py-2 text-[11px] font-semibold text-slate-500 ring-1 ring-slate-200"
+                          title="Backend requires stops to be completed in order"
+                        >
+                          Up next
+                        </span>
+                      )
                     )}
                   </div>
                   <div className="mt-2.5 pl-11">

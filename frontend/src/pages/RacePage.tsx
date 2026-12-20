@@ -13,23 +13,26 @@ import {
   claimBundle,
   createBundle,
   DEMO_RACE_BUNDLE_ID,
-  ensureMockVolunteer,
   getBoard,
+  joinVolunteer,
 } from '../api/client';
 import {
   ClaimConflictError,
   getUserErrorMessage,
   type Bundle,
   type Point,
+  type Volunteer,
 } from '../api/types';
 import { totalItems } from '../api/utils';
 import { ItemBadges } from '../components/ItemBadges';
 import { BundleStatusChip } from '../components/StatusChip';
 
-const RACERS = [
-  { id: 'vol_riya', name: 'Riya', role: 'South Delhi Van', accent: 'from-amber-500 to-orange-600' },
-  { id: 'vol_kabir', name: 'Kabir', role: 'Central Delhi Van', accent: 'from-sky-500 to-indigo-600' },
+const RACER_DEFS = [
+  { name: 'Riya', role: 'South Delhi Van', accent: 'from-amber-500 to-orange-600' },
+  { name: 'Kabir', role: 'Central Delhi Van', accent: 'from-sky-500 to-indigo-600' },
 ] as const;
+
+const JOIN_CODE = 'WINTER26';
 
 type PaneResult =
   | { kind: 'idle' }
@@ -47,6 +50,10 @@ type PaneResult =
 export function RacePage() {
   const [points, setPoints] = useState<Point[]>([]);
   const [bundles, setBundles] = useState<Bundle[]>([]);
+  const [racers, setRacers] = useState<[Volunteer | null, Volunteer | null]>([
+    null,
+    null,
+  ]);
   const [targetBundleId, setTargetBundleId] = useState<string>(DEMO_RACE_BUNDLE_ID);
   const [results, setResults] = useState<[PaneResult, PaneResult]>([
     { kind: 'idle' },
@@ -57,21 +64,39 @@ export function RacePage() {
   const [altStatus, setAltStatus] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
 
+  const ensureRacers = useCallback(async (): Promise<[Volunteer, Volunteer]> => {
+    if (racers[0] && racers[1]) return [racers[0], racers[1]];
+    const [v0, v1] = await Promise.all([
+      joinVolunteer({ name: RACER_DEFS[0].name, joinCode: JOIN_CODE }),
+      joinVolunteer({ name: RACER_DEFS[1].name, joinCode: JOIN_CODE }),
+    ]);
+    setRacers([v0, v1]);
+    return [v0, v1];
+  }, [racers]);
+
   const loadBoard = useCallback(async () => {
     try {
       const board = await getBoard();
       setPoints(board.points);
       setBundles(board.bundles);
+      if (
+        board.bundles.length > 0 &&
+        !board.bundles.some((b) => b.id === targetBundleId)
+      ) {
+        const firstAvail = board.bundles.find((b) => b.status === 'AVAILABLE');
+        setTargetBundleId((firstAvail ?? board.bundles[0]).id);
+      }
     } catch (err) {
       setPageError(getUserErrorMessage(err));
     }
-  }, []);
+  }, [targetBundleId]);
 
   useEffect(() => {
-    ensureMockVolunteer({ id: RACERS[0].id, name: RACERS[0].name });
-    ensureMockVolunteer({ id: RACERS[1].id, name: RACERS[1].name });
     void loadBoard();
-  }, [loadBoard]);
+    void ensureRacers().catch(() => {
+      // Surface error when user clicks Race if backend is unreachable
+    });
+  }, [loadBoard, ensureRacers]);
 
   const pointMap = useMemo(() => {
     const m = new Map<string, Point>();
@@ -90,6 +115,20 @@ export function RacePage() {
     setPageError(null);
     setAltStatus(null);
     setResults([{ kind: 'racing' }, { kind: 'racing' }]);
+
+    let joined: [Volunteer, Volunteer];
+    try {
+      joined = await ensureRacers();
+    } catch (err) {
+      const msg = getUserErrorMessage(err);
+      setPageError(msg);
+      setResults([
+        { kind: 'error', message: msg },
+        { kind: 'error', message: msg },
+      ]);
+      setRacing(false);
+      return;
+    }
 
     const startedAt = performance.now();
 
@@ -112,8 +151,8 @@ export function RacePage() {
 
     // Fire BOTH atomic claims simultaneously via Promise.all
     const [r0, r1] = await Promise.all([
-      fireClaim(RACERS[0].id),
-      fireClaim(RACERS[1].id),
+      fireClaim(joined[0].id),
+      fireClaim(joined[1].id),
     ]);
 
     const outcomes: [Outcome, Outcome] = [r0, r1];
@@ -127,7 +166,7 @@ export function RacePage() {
       if (o.err instanceof ClaimConflictError) {
         const otherName =
           o.err.claimedByName ??
-          (winnerIdx >= 0 ? RACERS[winnerIdx].name : RACERS[1 - idx].name);
+          (winnerIdx >= 0 ? joined[winnerIdx].name : joined[1 - idx].name);
         const diffSec = Math.max(0.1, Math.abs(o.elapsedMs - winnerElapsed) / 1000);
         return {
           kind: 'lost',
@@ -146,10 +185,11 @@ export function RacePage() {
   };
 
   const handleClaimSuggestion = async (paneIdx: 0 | 1, bundle: Bundle) => {
-    const racer = RACERS[paneIdx];
     setAltStatus(null);
     setPageError(null);
     try {
+      const joined = await ensureRacers();
+      const racer = joined[paneIdx];
       const claimed = await claimBundle(bundle.id, { volunteerId: racer.id });
       const ptArea = pointMap.get(claimed.pointId)?.area ?? 'nearby desk';
       setResults((prev) => {
@@ -172,12 +212,13 @@ export function RacePage() {
     setPageError(null);
     setAltStatus(null);
     try {
+      const joined = await ensureRacers();
       const pointId = points[0]?.id ?? 'pt_saket';
       const fresh = await createBundle({
         pointId,
         items: { blanket: 20, jacket: 4 },
         source: 'manual',
-        createdBy: RACERS[0].id,
+        createdBy: joined[0].id,
       });
       setTargetBundleId(fresh.id);
       setResults([{ kind: 'idle' }, { kind: 'idle' }]);
@@ -257,15 +298,16 @@ export function RacePage() {
 
       {/* Side-by-side panes */}
       <div className="grid gap-5 md:grid-cols-2">
-        {RACERS.map((racer, idx) => {
+        {RACER_DEFS.map((racerDef, idx) => {
           const paneIdx = idx as 0 | 1;
           const res = results[paneIdx];
+          const vol = racers[paneIdx];
           const isWon = res.kind === 'won';
           const isLost = res.kind === 'lost';
 
           return (
             <section
-              key={racer.id}
+              key={racerDef.name}
               className={`flex flex-col justify-between rounded-2xl border-2 p-5 shadow-sm transition-all duration-300 ${
                 isWon
                   ? 'border-emerald-500 bg-emerald-50 shadow-emerald-100'
@@ -279,16 +321,21 @@ export function RacePage() {
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <div
-                      className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br ${racer.accent} text-base font-extrabold text-white shadow-sm`}
+                      className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br ${racerDef.accent} text-base font-extrabold text-white shadow-sm`}
                     >
-                      {racer.name[0]}
+                      {racerDef.name[0]}
                     </div>
                     <div>
                       <h2 className="text-lg font-extrabold text-navy-900">
-                        {racer.name}
+                        {racerDef.name}
                       </h2>
                       <p className="text-xs font-medium text-slate-500">
-                        {racer.role} · <span className="font-mono">{racer.id}</span>
+                        {racerDef.role}{' '}
+                        {vol ? (
+                          <>
+                            · <span className="font-mono">{vol.id}</span>
+                          </>
+                        ) : null}
                       </p>
                     </div>
                   </div>
@@ -354,7 +401,7 @@ export function RacePage() {
                       <p className="text-sm text-emerald-50">
                         Atomic claim locked bundle{' '}
                         <span className="font-mono font-bold">{res.bundle.id}</span> for{' '}
-                        {racer.name} in <span className="font-mono">{res.elapsedMs}ms</span>.
+                        {racerDef.name} in <span className="font-mono">{res.elapsedMs}ms</span>.
                       </p>
                     </div>
                   )}

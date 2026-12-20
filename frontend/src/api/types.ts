@@ -58,6 +58,12 @@ export function getUserErrorMessage(err: unknown): string {
         return err.message || 'We could not find that item anymore. It may have been removed.';
       case 'ALREADY_CLAIMED':
         return err.message || 'Someone else claimed that bundle first.';
+      case 'STOP_OUT_OF_ORDER':
+        return 'Please mark the earlier stops done first.';
+      case 'STOP_ALREADY_DONE':
+        return 'That stop is already marked done.';
+      case 'BUNDLE_NOT_CLAIMED':
+        return 'One of those bundles is not claimed by you anymore. Refresh the board and try again.';
       case 'BAD_REQUEST':
         return err.message || 'Please check your input and try again.';
       default:

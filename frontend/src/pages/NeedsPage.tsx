@@ -340,7 +340,19 @@ export function NeedsPage({ activeRunId }: NeedsPageProps) {
                     </span>
                   </div>
 
-                  {draft.notes && (
+                  {draft.aiMode === 'fallback' && (
+                    <div className="rounded-xl bg-sky-50/80 px-3.5 py-2.5 text-xs text-slate-700 ring-1 ring-sky-200">
+                      <p className="font-bold text-navy-900">
+                        Quick-parsed with offline rules
+                      </p>
+                      <p className="mt-0.5 leading-relaxed text-slate-600">
+                        {draft.notes ??
+                          'Review the shelter, item counts, and deadline before posting.'}
+                      </p>
+                    </div>
+                  )}
+
+                  {draft.aiMode === 'bedrock' && draft.notes && (
                     <p className="rounded-lg bg-white/80 px-3 py-2 text-xs text-slate-700 ring-1 ring-amber-200/70">
                       {draft.notes}
                     </p>
