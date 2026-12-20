@@ -56,7 +56,7 @@ export function Layout({ children, volunteer, apiMode, onOpenJoin }: LayoutProps
             </div>
           </div>
 
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary">
             {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
               <NavLink
                 key={to}
@@ -90,14 +90,14 @@ export function Layout({ children, volunteer, apiMode, onOpenJoin }: LayoutProps
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-24 pt-5 sm:px-6 md:pb-8">
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-28 pt-5 sm:px-6 lg:pb-8">
         {children}
       </main>
 
       {/* Mobile bottom nav */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-slate-200 bg-white/95 px-2 py-2 backdrop-blur md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-slate-200 bg-white/95 px-2 py-2 backdrop-blur lg:hidden"
       >
         {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
           <NavLink
